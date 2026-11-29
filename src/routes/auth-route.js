@@ -24,7 +24,7 @@ const konfirmasiLimiter = rateLimit({
   },
 });
 
-router.post("/pemilik/login", authController.loginPemilik);
+// router.post("/pemilik/login", authController.loginPemilik);
 router.post("/admin/login", authController.loginAdmin);
 router.post("/penyewa/login", authController.loginPenyewa);
 router.post("/lupa-password", resetLimiter, authController.requestLupaPassword);
