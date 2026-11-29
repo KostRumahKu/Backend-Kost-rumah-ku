@@ -1,6 +1,7 @@
 import * as authService from "../../services/auth-service.js";
 import { AppError } from "../../errors.js";
 import { kontrakAuth, kontrakRequestOTP, kontrakKonfirmasiOTP } from "../../contracts/auth-contract.js";
+import { verifikasiTurnstileLogin } from "../../services/turnstile-service.js";
 
 // Fungsi pembungkus untuk menangani login berdasarkan peran
 const loginBerdasarkanPeran = (peran) => async (req, res) => {
@@ -14,7 +15,12 @@ const loginBerdasarkanPeran = (peran) => async (req, res) => {
     );
   }
 
-  const hasilLogin = await authService.prosesLogin(email, kataSandi, peran);
+  const action = peran === "penyewa" ? "tenant_login" : "admin_login";
+  await verifikasiTurnstileLogin(req.body["cf-turnstile-response"], action);
+
+  const hasilLogin = peran === "admin"
+    ? await authService.prosesLoginAdmin(email, kataSandi)
+    : await authService.prosesLogin(email, kataSandi, peran);
   
   if (hasilLogin.pengguna && hasilLogin.pengguna["status-akun"] === "ditangguhkan") {
     throw new AppError(
@@ -25,13 +31,12 @@ const loginBerdasarkanPeran = (peran) => async (req, res) => {
 
   res.status(200).json({
     status: "sukses",
-    pesan: `Berhasil login sebagai ${peran}`,
+    pesan: `Berhasil login sebagai ${hasilLogin.peran}`,
     data: hasilLogin
   });
 };
 
 // semua role yang ada kalau nambah role nambah kesini
-export const loginPemilik = loginBerdasarkanPeran("pemilik");
 export const loginAdmin = loginBerdasarkanPeran("admin");
 export const loginPenyewa = loginBerdasarkanPeran("penyewa");
 

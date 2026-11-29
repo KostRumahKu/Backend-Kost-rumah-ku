@@ -7,9 +7,24 @@ import { kirimEmail } from "../utils/mail-service.js";
 import { templateOTP } from "../utils/email-templates.js";
 import { APP_NAME } from "../config/app-config.js";
 
-export const prosesLogin = async (email, kataSandi, peranYangDiharapkan) => {
-  const pengguna = await Pengguna.findOne({ email, peran: peranYangDiharapkan });
-  
+const buatSesiLogin = (pengguna) => {
+  const waktuKedaluwarsa = process.env.JWT_EXPIRES_IN;
+  const token = jwt.sign(
+    { id: pengguna._id, peran: pengguna.peran },
+    process.env.JWT_SECRET,
+    { expiresIn: waktuKedaluwarsa },
+  );
+
+  return {
+    token,
+    peran: pengguna.peran,
+    nama: pengguna["nama-lengkap"],
+  };
+};
+
+const cariPenggunaUntukLogin = async (email, kataSandi, filterPeran) => {
+  const pengguna = await Pengguna.findOne({ email, peran: filterPeran });
+
   if (!pengguna) {
     throw new AppError(
       "AUTH_INVALID_CREDENTIALS",
@@ -22,19 +37,19 @@ export const prosesLogin = async (email, kataSandi, peranYangDiharapkan) => {
     throw new AppError("AUTH_INVALID_CREDENTIALS", "Kata sandi salah");
   }
 
-  const waktuKedaluwarsa = process.env.JWT_EXPIRES_IN;
+  return pengguna;
+};
 
-  const token = jwt.sign(
-    { id: pengguna._id, peran: pengguna.peran },
-    process.env.JWT_SECRET,
-    { expiresIn: waktuKedaluwarsa } 
-  );
+export const prosesLogin = async (email, kataSandi, peranYangDiharapkan) => {
+  const pengguna = await cariPenggunaUntukLogin(email, kataSandi, peranYangDiharapkan);
+  return buatSesiLogin(pengguna);
+};
 
-  return { 
-    token, 
-    peran: pengguna.peran,
-    nama: pengguna["nama-lengkap"] 
-  };
+export const prosesLoginAdmin = async (email, kataSandi) => {
+  const pengguna = await cariPenggunaUntukLogin(email, kataSandi, {
+    $in: ["admin", "pemilik"],
+  });
+  return buatSesiLogin(pengguna);
 };
 
 export const mintaResetPassword = async (email) => {
