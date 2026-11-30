@@ -8,26 +8,135 @@ import { templateOtpGantiEmail } from "../../utils/email-templates.js";
 import crypto from "node:crypto";
 import bcrypt from "bcrypt";
 import { APP_NAME, DEFAULT_PROFILE_IMAGE_URL } from "../../config/app-config.js";
+import Pemesanan from "../../models/pemesanan-model.js";
+import Review from "../../models/review-model.js";
+
+
+// fungsi hitung selisih hari untuk penyewa masuk
+const hitungSelisihHariWIB = (tanggalTarget, tanggalAcuan = new Date()) => {
+  if (!tanggalTarget) return null;
+
+  const offsetWIB = 7 * 60 * 60 * 1000;
+  const targetWIB = new Date(new Date(tanggalTarget).getTime() + offsetWIB);
+  const acuanWIB = new Date(new Date(tanggalAcuan).getTime() + offsetWIB);
+
+  const utcTarget = Date.UTC(
+    targetWIB.getUTCFullYear(),
+    targetWIB.getUTCMonth(),
+    targetWIB.getUTCDate(),
+  );
+  const utcAcuan = Date.UTC(
+    acuanWIB.getUTCFullYear(),
+    acuanWIB.getUTCMonth(),
+    acuanWIB.getUTCDate(),
+  );
+
+  return Math.round((utcTarget - utcAcuan) / (1000 * 60 * 60 * 24));
+};
 
 export const ambilProfilDashboard = async (idPengguna) => {
   const profil = await Pengguna.findById(idPengguna)
-    .select("nama-lengkap email nomor-telepon foto-profil nama-kontak-darurat nomor-kontak-darurat id-kamar")
-    .select("-kata-sandi -otp-reset -otp-kedaluwarsa")
+    .select(
+      "-kata-sandi -otp-reset -otp-kedaluwarsa -email-baru-sementara -__v",
+    )
     .lean();
 
   if (!profil) {
     throw new AppError("USER_NOT_FOUND", "Data profil tidak ditemukan.");
   }
-  let dataKamar = null;
-  if (profil["id-kamar"]) {
-    dataKamar = await Kamar.findById(profil["id-kamar"])
-      .select("nama-kamar tipe-kamar lantai fasilitas foto") 
-      .lean();
+
+  const [dataKamar, pemesananAwal, semuaTagihan, dokumenReview] =
+    await Promise.all([
+      profil["id-kamar"]
+        ? Kamar.findById(profil["id-kamar"])
+            .select("nama-kamar tipe-kamar lantai harga status fasilitas foto")
+            .lean()
+        : Promise.resolve(null),
+      Pemesanan.findOne({ "id-pengguna": idPengguna, status: "berhasil" })
+        .sort({ "tanggal-mulai": 1 })
+        .select("tanggal-pesan durasi-bulan tanggal-mulai")
+        .lean(),
+      Tagihan.find({
+        "id-pengguna": idPengguna,
+        status: { $ne: "dibatalkan" },
+      })
+        .sort({ "tanggal-jatuh-tempo": 1 })
+        .select(
+          "nomor-tagihan bulan-tagihan jumlah-tagihan tanggal-jatuh-tempo status pembayaran-multi catatan-admin",
+        )
+        .lean(),
+      Review.findOne({ "id-penyewa": idPengguna })
+        .select("terisi simpan-pengaturan-review bintang")
+        .lean(),
+    ]);
+
+  const tanggalMulai =
+    profil["tanggal-mulai"] || pemesananAwal?.["tanggal-mulai"] || null;
+  const tanggalBerakhir = profil["tanggal-berakhir"] || null;
+
+  const sisaHari = hitungSelisihHariWIB(tanggalBerakhir);
+  const selisihSejakMasuk = hitungSelisihHariWIB(new Date(), tanggalMulai);
+  const lamaTinggalHari =
+    selisihSejakMasuk !== null ? Math.max(0, selisihSejakMasuk) : null;
+
+  let statusMasaSewa = "belum-aktif";
+  if (profil["id-kamar"] && tanggalBerakhir) {
+    if (sisaHari < 0) {
+      statusMasaSewa = "kedaluwarsa";
+    } else if (sisaHari <= 7) {
+      statusMasaSewa = "akan-berakhir";
+    } else {
+      statusMasaSewa = "aktif";
+    }
   }
+
+  const masaSewa = {
+    "tanggal-mulai": tanggalMulai,
+    "tanggal-berakhir": tanggalBerakhir,
+    "sisa-hari": sisaHari,
+    "lama-tinggal-hari": lamaTinggalHari,
+    "status-masa-sewa": statusMasaSewa,
+    "durasi-booking-awal-bulan": pemesananAwal?.["durasi-bulan"] || null,
+  };
+
+  const tagihanBelumLunas = semuaTagihan.filter((t) =>
+    ["belum-bayar", "terlambat"].includes(t.status),
+  );
+  const tagihanMenungguValidasi = semuaTagihan.filter(
+    (t) => t.status === "menunggu-validasi",
+  );
+  const tagihanLunas = semuaTagihan.filter((t) => t.status === "lunas");
+
+  const totalNominalBelumLunas = tagihanBelumLunas.reduce(
+    (acc, item) => acc + (item["jumlah-tagihan"] || 0),
+    0,
+  );
+
+  const ringkasanTagihan = {
+    "total-nominal-belum-lunas": totalNominalBelumLunas,
+    "jumlah-belum-lunas": tagihanBelumLunas.length,
+    "jumlah-menunggu-validasi": tagihanMenungguValidasi.length,
+    "jumlah-lunas": tagihanLunas.length,
+    "tagihan-terdekat": tagihanBelumLunas[0] || null,
+  };
+
+  const statusReview = {
+    terisi: Boolean(dokumenReview?.terisi),
+    "simpan-pengaturan-review": Boolean(
+      dokumenReview?.["simpan-pengaturan-review"],
+    ),
+    "tampilkan-popup":
+      profil.peran === "penyewa" &&
+      !dokumenReview?.terisi &&
+      !dokumenReview?.["simpan-pengaturan-review"],
+  };
 
   return {
     profil,
     kamarAktif: dataKamar,
+    masaSewa,
+    ringkasanTagihan,
+    statusReview,
   };
 };
 
