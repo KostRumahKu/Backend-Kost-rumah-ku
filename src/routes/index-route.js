@@ -27,6 +27,7 @@ import adminPenggunaRoute from "./admin-routes/admin-edit-pengguna-route.js";
 import adminFasilitasRoute from "./admin-routes/admin-fasilitas-route.js";
 import penyewaReviewRoute from "./penyewa-routes/penyewa-review-route.js";
 import adminReviewRoute from "./admin-routes/admin-review-route.js";
+import pemilikRoute from "./pemilik-routes/pemilik-route.js";
 const router = express.Router();
 
 router.use("/auth", authRoutes);
@@ -55,4 +56,5 @@ router.use("/admin/fasilitas", adminFasilitasRoute);
 router.get("/public/review", getReviewPublik);
 router.use("/penyewa/review", penyewaReviewRoute);
 router.use("/admin/review", adminReviewRoute);
+router.use("/pemilik", pemilikRoute);
 export default router;

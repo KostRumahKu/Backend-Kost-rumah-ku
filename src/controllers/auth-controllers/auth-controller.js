@@ -37,6 +37,7 @@ const loginBerdasarkanPeran = (peran) => async (req, res) => {
 };
 
 // semua role yang ada kalau nambah role nambah kesini
+export const loginPemilik = loginBerdasarkanPeran("pemilik");
 export const loginAdmin = loginBerdasarkanPeran("admin");
 export const loginPenyewa = loginBerdasarkanPeran("penyewa");
 
