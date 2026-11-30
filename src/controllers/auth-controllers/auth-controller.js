@@ -72,6 +72,17 @@ export const konfirmasiLupaPassword = async (req, res) => {
       { kebutuhan_payload: kontrakKonfirmasiOTP },
     );
   }
+  if (
+    typeof otp !== "string" ||
+    !/^\d{6}$/.test(otp) ||
+    typeof passwordBaru !== "string" ||
+    passwordBaru.length < 8
+  ) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      "Kode OTP harus 6 digit dan sandi baru minimal 8 karakter.",
+    );
+  }
 
   await authService.konfirmasiResetPassword(email, otp, passwordBaru);
 
