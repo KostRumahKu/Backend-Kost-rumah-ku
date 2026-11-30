@@ -1,7 +1,7 @@
 import { AppError } from "../errors.js";
 
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
-export const verifikasiTurnstileLogin = async (token, expectedAction) => {
+export const verifikasiTurnstile = async (token, expectedAction) => {
   const secret = process.env.TURNSTILE_SECRET_KEY;
 
   if (!secret) {
