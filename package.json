@@ -1,7 +1,7 @@
 {
   "name": "backend-kost-rumah-ku",
   "module": "index.ts",
-  "version": "0.7.5a-RC",
+  "version": "0.7.5b-RC",
   "type": "module",
   "main": "src/app.js",
   "engines": {
