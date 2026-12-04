@@ -19,20 +19,42 @@ import {
 // ===== H-10 =====
 export const generateTagihanBulanan = async () => {
   console.log("Cron job berhasil berjalan");
-  
+
   const hariIni = new Date();
   const bulanDepan = new Date(hariIni.getFullYear(), hariIni.getMonth() + 1, 1);
-  const namaBulanDepan = bulanDepan.toLocaleString("id-ID", { month: "long", year: "numeric" });
+  const namaBulanDepan = bulanDepan.toLocaleString("id-ID", {
+    month: "long",
+    year: "numeric",
+  });
+
+  // PATOKAN DEADLINE: Tanggal 2 Bulan Depan Jam 23:59:59
+  const jatuhTempo = new Date(
+    bulanDepan.getFullYear(),
+    bulanDepan.getMonth(),
+    2,
+    23,
+    59,
+    59,
+  );
 
   const penyewaAktif = await Pengguna.find({
     peran: "penyewa",
-    "id-kamar": { $ne: null }
+    "id-kamar": { $ne: null },
   });
 
   for (const penyewa of penyewaAktif) {
+    // Jika penyewa sudah bayar di muka hingga melewati jatuh tempo bulan depan, lewati
+    if (
+      penyewa["tanggal-berakhir"] &&
+      new Date(penyewa["tanggal-berakhir"]) > jatuhTempo
+    ) {
+      continue;
+    }
+
     const tagihanAda = await Tagihan.findOne({
       "id-pengguna": penyewa._id,
-      "bulan-tagihan": namaBulanDepan
+      "bulan-tagihan": namaBulanDepan,
+      status: { $ne: "dibatalkan" },
     });
 
     if (!tagihanAda) {
@@ -40,9 +62,6 @@ export const generateTagihanBulanan = async () => {
       if (!kamar) continue;
 
       const nomorInvoice = `INV-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
-      
-      // PATOKAN DEADLINE: Tanggal 2 Bulan Depan Jam 23:59
-      const jatuhTempo = new Date(bulanDepan.getFullYear(), bulanDepan.getMonth(), 2, 23, 59, 59);
 
       const tagihanBaru = new Tagihan({
         "id-pengguna": penyewa._id,
@@ -66,11 +85,18 @@ export const generateTagihanBulanan = async () => {
           nomorInvoice,
           namaBulanDepan,
           kamar.harga,
-          jatuhTempo
-        )
-      }).catch(err => console.error(`[CRON MAIL ERROR] Gagal email ke ${penyewa.email}:`, err.message));
+          jatuhTempo,
+        ),
+      }).catch((err) =>
+        console.error(
+          `[CRON MAIL ERROR] Gagal email ke ${penyewa.email}:`,
+          err.message,
+        ),
+      );
 
-      console.log(`✅ [CRON] Tagihan ${namaBulanDepan} berhasil dibuat untuk ${penyewa["nama-lengkap"]}`);
+      console.log(
+        `✅ [CRON] Tagihan ${namaBulanDepan} berhasil dibuat untuk ${penyewa["nama-lengkap"]}`,
+      );
     }
   }
 };
@@ -78,8 +104,28 @@ export const generateTagihanBulanan = async () => {
 // ===== reminder hari H ======
 export const kirimPengingatTagihan = async (tipePengingat) => {
   console.log(`Cron job tagihan hari H: ${tipePengingat}`);
-  
-  const tagihanBelumLunas = await Tagihan.find({ status: "belum-bayar" });
+
+  const sekarang = new Date();
+  const filterTagihan = { status: "belum-bayar" };
+
+  if (tipePengingat === "LATE") {
+    // HANYA tagihan yang tanggal-jatuh-tempo-nya benar-benar sudah terlewati
+    filterTagihan["tanggal-jatuh-tempo"] = { $lt: sekarang };
+  } else if (tipePengingat === "H-1") {
+    const batasH1 = new Date(sekarang.getTime() + 2 * 24 * 60 * 60 * 1000);
+    filterTagihan["tanggal-jatuh-tempo"] = {
+      $gte: sekarang,
+      $lte: batasH1,
+    };
+  } else if (tipePengingat === "H-3") {
+    const batasH3 = new Date(sekarang.getTime() + 4 * 24 * 60 * 60 * 1000);
+    filterTagihan["tanggal-jatuh-tempo"] = {
+      $gte: sekarang,
+      $lte: batasH3,
+    };
+  }
+
+  const tagihanBelumLunas = await Tagihan.find(filterTagihan);
 
   for (const tagihan of tagihanBelumLunas) {
     const penyewa = await Pengguna.findById(tagihan["id-pengguna"]);
@@ -106,9 +152,14 @@ export const kirimPengingatTagihan = async (tipePengingat) => {
         tagihan["nomor-tagihan"],
         tagihan["bulan-tagihan"],
         tagihan["jumlah-tagihan"],
-        tagihan["tanggal-jatuh-tempo"]
-      )
-    }).catch(err => console.error(`[REMINDER ERROR] Email ke ${penyewa.email} gagal:`, err.message));
+        tagihan["tanggal-jatuh-tempo"],
+      ),
+    }).catch((err) =>
+      console.error(
+        `[REMINDER ERROR] Email ke ${penyewa.email} gagal:`,
+        err.message,
+      ),
+    );
   }
 };
 
@@ -204,23 +255,24 @@ export const bersihkanPesananKadaluarsa = async () => {
 };
 // ==== JADWAL CRON JOB (08:00 WIB) ====
 export const inisialisasiCronJob = () => {
+  const opsiWIB = { timezone: "Asia/Jakarta" };
   // Tanggal 23 Jam 08:00 Pagi -> Generate Tagihan Bulan Depan (H-10)
-  cron.schedule("0 8 23 * *", () => generateTagihanBulanan());
+  cron.schedule("0 8 23 * *", () => generateTagihanBulanan(), opsiWIB);
 
   // Tanggal 30/31 Jam 08:00 Pagi -> Pengingat H-3
-  cron.schedule("0 8 30 * *", () => kirimPengingatTagihan("H-3"));
+  cron.schedule("0 8 30 * *", () => kirimPengingatTagihan("H-3"), opsiWIB);
 
   // Tanggal 1 Jam 08:00 Pagi -> Pengingat H-1 (Besok Deadline)
-  cron.schedule("0 8 1 * *", () => kirimPengingatTagihan("H-1"));
+  cron.schedule("0 8 1 * *", () => kirimPengingatTagihan("H-1"), opsiWIB);
 
   // Tanggal 3 Jam 08:00 Pagi -> Pengingat Keterlambatan (H+1)
-  cron.schedule("0 8 3 * *", () => kirimPengingatTagihan("LATE"));
+  cron.schedule("0 8 3 * *", () => kirimPengingatTagihan("LATE"), opsiWIB);
 
   // Jam 07:00 Pagi -> Notifikasi Check-out ke Admin
-  cron.schedule("0 7 * * *", () => notifikasiEksekusiHariIniAdmin());
+  cron.schedule("0 7 * * *", () => notifikasiEksekusiHariIniAdmin(), opsiWIB);
 
   // setiap 5 menit cek pesanan id yang sudah kadaluarsa
-  cron.schedule("*/5 * * * *", async () => { await bersihkanPesananKadaluarsa(); });
+  cron.schedule("*/5 * * * *", async () => { await bersihkanPesananKadaluarsa(); }, opsiWIB,);
 
   console.log("semua jadwal cron job berhasil dijalankan!");
 };
