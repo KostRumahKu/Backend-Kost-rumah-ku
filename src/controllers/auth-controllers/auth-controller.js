@@ -15,7 +15,12 @@ const loginBerdasarkanPeran = (peran) => async (req, res) => {
     );
   }
 
-  const action = peran === "penyewa" ? "tenant_login" : "admin_login";
+  const action =
+    peran === "penyewa"
+      ? "penyewa_login"
+      : peran === "pemilik"
+        ? "pemilik_login"
+        : "admin_login";
   await verifikasiTurnstile(req.body["cf-turnstile-response"], action);
 
   const hasilLogin = peran === "admin"
