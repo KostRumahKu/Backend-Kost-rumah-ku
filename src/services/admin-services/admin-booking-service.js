@@ -131,7 +131,7 @@ export const prosesValidasiBooking = async (idPemesanan, payload) => {
     
     const tglMulai = new Date(pesanan["tanggal-mulai"]);
     const tglBerakhir = new Date(tglMulai);
-    tglBerakhir.setMonth(tglBerakhir.getMonth() + pesanan["durasi-bulan"] + 1);
+    tglBerakhir.setMonth(tglBerakhir.getMonth() + pesanan["durasi-bulan"]);
     
     const idResmiBaru = await generateIdPengguna(tglMulai);
     const plainPassword = crypto.randomBytes(4).toString("hex");
