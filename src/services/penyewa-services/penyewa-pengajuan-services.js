@@ -11,6 +11,95 @@ import {
 import Kamar from "../../models/kamar-model.js"; 
 import { ADMIN_EMAIL } from "../../config/app-config.js";
 
+
+const ATURAN_LANTAI_TIPE = {
+  standart: [1, 2, 3],
+  tulip: [2],
+  amarilis: [3],
+};
+
+export const ambilDaftarKamarKosong = async (idPenyewa, query = {}) => {
+  const penyewa = await Pengguna.findById(idPenyewa)
+    .select("id-kamar")
+    .lean();
+
+  if (!penyewa) {
+    throw new AppError("NOT_FOUND", "Data akun penyewa tidak ditemukan.");
+  }
+
+  const filter = {
+    status: "kosong",
+    diarsipkan: { $ne: true },
+  };
+
+  if (penyewa["id-kamar"]) {
+    filter._id = { $ne: penyewa["id-kamar"] };
+  }
+
+  let tipeNorm = null;
+  let lantaiAngka = null;
+
+  if (query.tipe !== undefined) {
+    const tipeValid = ["standart", "tulip", "amarilis"];
+    tipeNorm = String(query.tipe).toLowerCase().trim();
+
+    if (!tipeValid.includes(tipeNorm)) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        `Parameter 'tipe' tidak valid! Pilihan yang tersedia: ${tipeValid.join(", ")}.`,
+      );
+    }
+    filter["tipe-kamar"] = tipeNorm;
+  }
+
+  if (query.lantai !== undefined) {
+    const stringLantai = String(query.lantai).trim();
+    if (!/^\d+$/.test(stringLantai)) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "Parameter 'lantai' wajib berupa angka bulat (contoh: 1, 2, atau 3).",
+      );
+    }
+
+    lantaiAngka = Number(stringLantai);
+    const lantaiValid = [1, 2, 3];
+    if (!lantaiValid.includes(lantaiAngka)) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        "Parameter 'lantai' hanya tersedia untuk lantai 1, 2, atau 3.",
+      );
+    }
+    filter.lantai = lantaiAngka;
+  }
+
+  if (tipeNorm !== null && lantaiAngka !== null) {
+    const daftarLantaiValid = ATURAN_LANTAI_TIPE[tipeNorm];
+    if (!daftarLantaiValid.includes(lantaiAngka)) {
+      const namaTipeKapital =
+        tipeNorm.charAt(0).toUpperCase() + tipeNorm.slice(1);
+      const labelLantai =
+        daftarLantaiValid.length > 1
+          ? `lantai ${daftarLantaiValid.join(", ")}`
+          : `lantai ${daftarLantaiValid[0]}`;
+
+      throw new AppError(
+        "VALIDATION_ERROR",
+        `Tipe kamar ${namaTipeKapital} hanya ada di ${labelLantai}.`,
+      );
+    }
+  }
+
+  const daftarKamar = await Kamar.find(filter)
+    .select("_id nama-kamar tipe-kamar lantai harga foto")
+    .sort({ lantai: 1, "nama-kamar": 1 })
+    .lean();
+
+  return {
+    "total-tersedia": daftarKamar.length,
+    kamar: daftarKamar,
+  };
+};
+
 export const getRiwayatPengajuan = async (idPengguna) => {
   const riwayat = await Pengajuan.find({ "id-pengguna": idPengguna }).sort({
     "dibuat-pada": -1,

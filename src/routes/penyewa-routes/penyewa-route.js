@@ -10,6 +10,7 @@ import {
   updatePasswordPenyewa,
 } from "../../controllers/penyewa-controllers/penyewa-controller.js";
 import { verifikasiToken, otorisasiPeran } from "../../middlewares/auth-middleware.js";
+import { getKamarKosong } from "../../controllers/penyewa-controllers/penyewa-pengajuan-controller.js";
 
 import {
   buatPengajuan,
@@ -33,5 +34,6 @@ router.put("/profil/ganti-password", updatePasswordPenyewa);
 router.get("/pengajuan", getRiwayatPengajuan);
 router.post("/pengajuan", buatPengajuan);
 router.put("/pengajuan/:id/batalkan", batalkanPengajuan);
+router.get("/pengajuan/cek-kamar-kosong", getKamarKosong);
 
 export default router;
