@@ -5,6 +5,36 @@ import {
   kontrakPenyewaBuatPengajuanPindahKamar,
 } from "../../contracts/penyewa-contract.js";
 
+export const getKamarKosong = async (req, res, next) => {
+  try {
+    const queryDiizinkan = ["tipe", "lantai"];
+    const queryAsing = Object.keys(req.query).filter(   
+      (key) => !queryDiizinkan.includes(key),
+    );
+
+    if (queryAsing.length > 0) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        `Parameter query tidak dikenali: ${queryAsing.join(", ")}. Parameter yang didukung hanya 'tipe' dan 'lantai'.`,
+      );
+    }
+
+    const idPenyewa = req.pengguna._id || req.pengguna.id;
+    const hasil = await pengajuanService.ambilDaftarKamarKosong(idPenyewa, req.query);
+
+    res.status(200).json({
+      status: "sukses",
+      pesan:
+        hasil["total-tersedia"] > 0
+          ? "Berhasil memuat daftar kamar yang tersedia."
+          : "Tidak ada kamar kosong yang tersedia untuk kriteria tersebut.",
+      data: hasil,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const buatPengajuan = async (req, res) => {
   const idPengguna = req.pengguna._id || req.pengguna.id;
 
