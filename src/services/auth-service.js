@@ -34,7 +34,7 @@ const cariPenggunaUntukLogin = async (email, kataSandi, filterPeran) => {
 
   const kataSandiValid = await bcrypt.compare(kataSandi, pengguna["kata-sandi"]);
   if (!kataSandiValid) {
-    throw new AppError("AUTH_INVALID_CREDENTIALS", "Kata sandi salah");
+    throw new AppError("AUTH_INVALID_CREDENTIALS", "Kata sandi atau email tidak valid");
   }
 
   return pengguna;

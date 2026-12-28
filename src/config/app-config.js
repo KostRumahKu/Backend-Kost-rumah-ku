@@ -32,4 +32,4 @@ export const BUSINESS_OPERATING_HOURS =
   process.env.BUSINESS_OPERATING_HOURS || "Sen - Sab (08:00 - 17:00 WIB)";
 export const DEFAULT_PROFILE_IMAGE_URL =
   process.env.DEFAULT_PROFILE_IMAGE_URL ||
-  "https://uploader.danafxc.my.id/images/8c67c844-421b-470a-aa42-476429f8cce2.png";
+  "https://r2.aniqu.site/images/8c67c844-421b-470a-aa42-476429f8cce2.png";
