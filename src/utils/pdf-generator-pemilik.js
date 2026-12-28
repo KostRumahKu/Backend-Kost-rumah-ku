@@ -379,11 +379,16 @@ export const generateInvoiceTagihanPemilikPdf = async (idTagihan) => {
         currentLeftY += 15;
       }
 
+      const teksMetodeBayar = `: ${infoPembayaran}`;
       doc
         .text("Metode Bayar", 50, currentLeftY)
-        .text(`: ${infoPembayaran}`, 130, currentLeftY, { width: 165 });
+        .text(teksMetodeBayar, 130, currentLeftY, { width: 165 });
 
-      const statusY = currentLeftY + (infoPembayaran.length > 28 ? 25 : 15);
+      const tinggiMetodeBayar = doc.heightOfString(teksMetodeBayar, {
+        width: 165,
+      });
+      const statusY = currentLeftY + Math.max(15, tinggiMetodeBayar + 4);
+
       doc.font("Helvetica-Bold").text("Status", 50, statusY);
       doc
         .fillColor(isLunas ? "green" : "red")
