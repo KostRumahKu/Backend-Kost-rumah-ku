@@ -15,8 +15,30 @@ import "./utils/version-check.js";
 
 const app = express(); 
 
+
+// CORS OPTIONS OTOMATIS
+const corsOrigins =
+  process.env.CORS_ORIGIN?.split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean) || [];
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (corsOrigins.length === 0) {
+      return callback(null, true);
+    }
+    if (!origin) {
+      return callback(null, true);
+    }
+    if (corsOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error("Origin domain ini tidak diizinkan oleh CORS."));
+  },
+};
+
 loggerSetup(app);
-app.use(cors());
+app.use(cors(corsOptions));
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
